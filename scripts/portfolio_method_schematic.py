@@ -80,7 +80,7 @@ def main() -> None:
     ax.set_ylim(0, 1)
     ax.axis("off")
     ax.set_title(spaced("SENTIMENT BY AGENT, ALIGNMENT BY DPO"),
-                 fontsize=11.5, color=INK2, loc="left", pad=7)
+                 fontsize=14, color=INK2, loc="left", pad=7)
 
     # ---- sources (left column), fanning into the corpus -------------------
     chip(ax, 0.005, 0.730, 0.130, 0.120, "glassdoor\n100", PAPER, INK2, INK, 8.6)
