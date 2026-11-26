@@ -421,7 +421,7 @@ st.markdown("""
 <div style="margin-bottom: 1.4rem;">
     <p class="eyebrow">reviewinsight ai · a field-notes dashboard</p>
     <h1 class="main-title">warehouse reviews, read by an llm pipeline</h1>
-    <p class="subtitle">sql-powered kpis, a plan-and-execute agent, and prompt a/b evaluation over the merged
+    <p class="subtitle">sql-powered kpis, a langchain tool-calling agent, and prompt a/b evaluation over the merged
     glassdoor · reddit · youtube corpus. headline numbers are aggregates of the real 175-review corpus
     (counts only — the text stays private); review-level views run on the tracked synthetic fixtures.</p>
     <div class="honesty">every metric on this page is agreement with an llm labeler — not accuracy against

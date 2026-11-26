@@ -2,3 +2,9 @@
 pytest==8.3.3
 httpx==0.27.2          # required by fastapi.testclient
 ruff==0.8.0
+
+# LangChain engine (same pins as requirements-optional.txt): installed in dev
+# environments so tests/test_react_agent.py can exercise the primary agent
+# loop offline via a scripted fake chat model (no network, no API key).
+langchain==1.5.2
+langchain-openai==1.8.5

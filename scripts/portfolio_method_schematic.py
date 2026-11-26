@@ -124,7 +124,7 @@ def main() -> None:
     arrow(ax, 0.855, 0.385, 0.885, 0.385)
 
     # ---- lane 3: the agent (bottom row), fed by the same corpus -----------
-    chip(ax, 0.175, 0.085, 0.325, 0.150, "plan-and-execute agent\nretrieve → sentiment → anomaly",
+    chip(ax, 0.175, 0.085, 0.325, 0.150, "langchain tool-calling agent\nretrieve → sentiment → anomaly",
          PAPER, INK2, INK, 8.6)
     chip(ax, 0.550, 0.085, 0.300, 0.150, "memory log + kl-divergence\ndrift detection", PAPER, INK2, INK, 8.6)
     arrow(ax, 0.252, 0.460, 0.252, 0.237)          # corpus -> agent

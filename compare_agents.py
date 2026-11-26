@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """
-Compare custom ReAct agent vs LangChain agent implementation.
+Compare the two agent engines on the same reviews.
 
-This script runs both agents on the same reviews and compares:
-- Performance (latency)
-- Output quality (metrics)
-- Token usage
-- Error rates
+Primary:    LangChain tool-calling loop  (src/agent/react_agent.py)
+Baseline:   plan-once sequential engine  (src/agent/controller.py)
+
+Both engines share the same ToolRegistry and the same output schema, so the
+comparison isolates the orchestration strategy: iterative loop vs single
+planning call. Compares latency, error rate, and tool-call behavior.
+
+NOTE: every review analyzed makes REAL OpenAI API calls (several per review
+for the loop engine). Token figures are a rough word-count estimate, not
+API accounting.
 
 Usage:
     python compare_agents.py --reviews data/labeled/silver_standard.jsonl --samples 10
@@ -16,179 +21,139 @@ import argparse
 import json
 import time
 import sys
+from importlib.util import find_spec
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).parent / 'src'))
+sys.path.append(str(Path(__file__).parent))
 
-def compare_agents():
-    """Run comparison between custom and LangChain agents."""
 
-    parser = argparse.ArgumentParser(description="Compare agent implementations")
-    parser.add_argument('--reviews', type=str,
-                       default='data/labeled/silver_standard.jsonl',
-                       help='Path to reviews JSONL')
-    parser.add_argument('--samples', type=int, default=10,
-                       help='Number of reviews to test')
-    parser.add_argument('--output', type=str,
-                       default='data/evaluation/agent_comparison.json',
-                       help='Output path for comparison results')
-
-    args = parser.parse_args()
-
-    # Load reviews
+def load_reviews(path, limit):
     reviews = []
-    with open(args.reviews, 'r') as f:
+    with open(path, 'r') as f:
         for line in f:
             if line.strip():
                 data = json.loads(line)
                 reviews.append(data.get('text', data.get('review', '')))
+    return reviews[:limit]
 
-    reviews = reviews[:args.samples]
+
+def run_engine(label, agent, reviews):
+    """Run one engine over the reviews; return per-engine summary + outputs."""
+    print(f"\n{'='*70}")
+    print(f"Engine: {label}")
+    print(f"{'='*70}")
+
+    latencies, outputs, errors = [], [], 0
+    for i, review in enumerate(reviews):
+        print(f"\n[{i+1}/{len(reviews)}] Analyzing...")
+        try:
+            start = time.time()
+            result = agent.analyze(review)
+            latencies.append(time.time() - start)
+            outputs.append(result)
+            n_calls = len(result.get('plan', {}).get('steps', []))
+            print(f"  ✓ Latency: {latencies[-1]:.2f}s | tool calls: {n_calls}")
+        except (ImportError, RuntimeError) as e:
+            print(f"  ✗ Unavailable: {e}")
+            return None
+        except Exception as e:
+            errors += 1
+            outputs.append({"error": str(e)})
+            print(f"  ✗ Error: {e}")
+
+    # Token figures are a ROUGH word-count estimate (words x 1.3), not real
+    # API token accounting. Do not cite as measured cost.
+    est_input = sum(len(r.split()) for r in reviews) * 1.3
+    est_output = sum(len(str(o.get('final_analysis', o)).split())
+                     for o in outputs) * 1.3
+
+    return {
+        'avg_latency': (sum(latencies) / len(latencies)) if latencies else 0,
+        'est_tokens_total': est_input + est_output,
+        'error_rate': errors / len(reviews),
+        'success_rate': (len(reviews) - errors) / len(reviews),
+        'avg_tool_calls_per_review': (
+            sum(len(o.get('plan', {}).get('steps', [])) for o in outputs)
+            / len(outputs)) if outputs else 0,
+        'outputs': outputs,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Compare agent engines")
+    parser.add_argument('--reviews', type=str,
+                        default='data/labeled/silver_standard.jsonl',
+                        help='Path to reviews JSONL')
+    parser.add_argument('--samples', type=int, default=10,
+                        help='Number of reviews to test')
+    parser.add_argument('--output', type=str,
+                        default='data_local/evaluation/agent_comparison.json',
+                        help='Output path (default under data_local/, gitignored)')
+
+    args = parser.parse_args()
+
+    reviews = load_reviews(args.reviews, args.samples)
 
     print(f"\n{'='*70}")
-    print("AGENT COMPARISON: Custom ReAct vs LangChain")
+    print("AGENT COMPARISON: LangChain loop (primary) vs plan-once (baseline)")
     print(f"{'='*70}")
     print(f"Reviews: {len(reviews)}")
     print(f"Output: {args.output}\n")
 
-    # Import agents
+    # Import engines (both from src/agent; langchain is optional)
+    engines = {}
     try:
         from agent.controller import ReviewAgent
-        custom_available = True
-        print("✅ Custom agent available")
-    except ImportError as e:
-        custom_available = False
-        print(f"❌ Custom agent not available: {e}")
+        engines['plan-once-baseline'] = ReviewAgent()
+        print("✅ Baseline plan-once engine ready")
+    except Exception as e:
+        print(f"⚠️  Baseline engine unavailable: {e}")
 
-    try:
-        from agent.langchain_agent import LangChainAgent
-        langchain_available = True
-        print("✅ LangChain agent available")
-    except ImportError as e:
-        langchain_available = False
-        print(f"❌ LangChain agent not available: {e}")
+    if find_spec("langchain"):
+        try:
+            from agent.react_agent import LangChainReviewAgent
+            engines['langchain-primary'] = LangChainReviewAgent()
+            print("✅ Primary LangChain engine ready")
+        except Exception as e:
+            print(f"⚠️  Primary engine initialization failed: {e}")
+    else:
+        print("⚠️  langchain not installed — primary engine skipped "
+              "(pip install -r requirements-optional.txt)")
 
-    if not custom_available and not langchain_available:
-        print("\n❌ No agents available for comparison")
+    if not engines:
+        print("\n❌ No engines available for comparison")
         return
 
-    # Initialize agents
-    agents = {}
-    if custom_available:
-        try:
-            agents['custom'] = ReviewAgent()
-            print("✅ Custom agent initialized")
-        except Exception as e:
-            print(f"⚠️  Custom agent initialization failed: {e}")
-
-    if langchain_available:
-        try:
-            agents['langchain'] = LangChainAgent()
-            print("✅ LangChain agent initialized")
-        except Exception as e:
-            print(f"⚠️  LangChain agent initialization failed: {e}")
-
-    # Run comparison
     results = {
         'num_reviews': len(reviews),
         'timestamp': time.strftime('%Y%m%d_%H%M%S'),
-        'agents': {}
+        'agents': {label: run_engine(label, agent, reviews)
+                   for label, agent in engines.items()},
     }
-
-    for agent_name, agent in agents.items():
-        print(f"\n{'='*70}")
-        print(f"Testing {agent_name.upper()} agent")
-        print(f"{'='*70}")
-
-        agent_results = {
-            'latencies': [],
-            'token_usage': [],
-            'errors': 0,
-            'outputs': []
-        }
-
-        for i, review in enumerate(reviews):
-            print(f"\n[{i+1}/{len(reviews)}] Analyzing...")
-
-            try:
-                start = time.time()
-
-                result = agent.analyze(review)
-
-                latency = time.time() - start
-                agent_results['latencies'].append(latency)
-
-                # Token usage is a ROUGH word-count estimate (words x 1.3),
-                # not real API token accounting. Do not cite as measured cost.
-                input_tokens = len(review.split()) * 1.3
-                if 'final_analysis' in result:
-                    output_text = str(result['final_analysis'])
-                else:
-                    output_text = str(result)
-                output_tokens = len(output_text.split()) * 1.3
-
-                agent_results['token_usage'].append({
-                    'input': input_tokens,
-                    'output': output_tokens,
-                    'total': input_tokens + output_tokens
-                })
-
-                agent_results['outputs'].append(result)
-                print(f"  ✓ Latency: {latency:.2f}s")
-
-            except Exception as e:
-                agent_results['errors'] += 1
-                print(f"  ✗ Error: {e}")
-
-        # Calculate summary stats
-        latencies = agent_results['latencies']
-        usage = agent_results['token_usage']
-        results['agents'][agent_name] = {
-            'avg_latency': sum(latencies) / len(latencies) if latencies else 0,
-            'total_tokens': sum(t['total'] for t in usage),
-            'avg_tokens_per_review': (sum(t['total'] for t in usage)
-                                      / len(usage)) if usage else 0,
-            'error_rate': agent_results['errors'] / len(reviews),
-            'success_rate': (len(reviews) - agent_results['errors']) / len(reviews)
-        }
-
-        print("\nSummary:")
-        print(f"  Avg Latency: {results['agents'][agent_name]['avg_latency']:.2f}s")
-        print(f"  Avg Tokens: {results['agents'][agent_name]['avg_tokens_per_review']:.0f}")
-        print(f"  Error Rate: {results['agents'][agent_name]['error_rate']:.1%}")
-        print(f"  Success Rate: {results['agents'][agent_name]['success_rate']:.1%}")
 
     # Save results
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-
     with open(output_path, 'w') as f:
         json.dump(results, f, indent=2)
+    print(f"\nResults saved to: {output_path}")
 
-    print(f"\n{'='*70}")
-    print(f"Results saved to: {output_path}")
-    print(f"{'='*70}")
-
-    # Print comparison table
+    # Comparison table
     if len(results['agents']) > 1:
-        print(f"\n{'='*70}")
-        print("COMPARISON TABLE")
-        print(f"{'='*70}\n")
-
-        print(f"{'Metric':<25} {'Custom':<15} {'LangChain':<15}")
-        print(f"{'-'*55}")
-
-        for metric in ['avg_latency', 'avg_tokens_per_review', 'success_rate']:
-            custom_val = results['agents'].get('custom', {}).get(metric, 0)
-            langchain_val = results['agents'].get('langchain', {}).get(metric, 0)
-
-            if metric == 'avg_latency':
-                print(f"{'Avg Latency (s)':<25} {custom_val:<15.2f} {langchain_val:<15.2f}")
-            elif metric == 'avg_tokens_per_review':
-                print(f"{'Avg Tokens':<25} {custom_val:<15.0f} {langchain_val:<15.0f}")
-            elif metric == 'success_rate':
-                print(f"{'Success Rate':<25} {custom_val*100:<14.1f}% {langchain_val*100:<14.1f}%")
+        labels = list(results['agents'])
+        widths = max(len(label) for label in labels)
+        print(f"\n{'Metric':<28} {labels[0]:<{widths}} {labels[1]:<{widths}}")
+        print('-' * (30 + 2 * widths))
+        for metric, fmt, scale in [
+                ('avg_latency', '{:.2f}s', 1),
+                ('avg_tool_calls_per_review', '{:.1f}', 1),
+                ('est_tokens_total', '{:.0f}', 1),
+                ('success_rate', '{:.1f}%', 100)]:
+            row = [results['agents'][label][metric] * scale for label in labels]
+            print(f"{metric:<28} " +
+                  " ".join(fmt.format(v) for v in row))
 
 
 if __name__ == '__main__':
-    compare_agents()
+    main()

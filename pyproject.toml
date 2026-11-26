@@ -13,12 +13,14 @@ select = ["E", "F", "W"]  # pycodestyle errors, pyflakes, warnings
 # Modules that bootstrap sys.path before imports (intentional pattern).
 "scripts/rescore_crossval.py" = ["E402"]
 "src/evaluation/evaluate_prompts.py" = ["E402"]
+# pytest.importorskip must run before the langchain imports (guarded import).
+"tests/test_react_agent.py" = ["E402"]
 # Prompt template strings must stay byte-identical to what was benchmarked.
 "src/prompts/templates.py" = ["E501"]
 # Demo embeds the v2 "Role Context Enhanced" prompt verbatim from src/prompts.
 "dpo_demo/app.py" = ["E501"]
-# LLM prompt strings (ReAct template, labeling prompt): byte-identical content.
-"src/agent/langchain_agent.py" = ["E501"]
+# LLM prompt strings (agent system prompt, labeling prompt): byte-identical content.
+"src/agent/react_agent.py" = ["E501"]
 "src/labeling/auto_label.py" = ["E501"]
 # Streamlit UI: long CSS/HTML/Markdown string literals.
 "dashboard/app.py" = ["E501"]

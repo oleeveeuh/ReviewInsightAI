@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>reviewinsight ai — a field-notes dashboard</title>
-  <meta name="description" content="An LLM pipeline over warehouse-employee reviews: silver-label evaluation, a plan-and-execute agent, and DPO alignment on silver preferences — every number traced to a frozen artifact.">
+  <meta name="description" content="An LLM pipeline over warehouse-employee reviews: silver-label evaluation, a langchain tool-calling agent benchmarked against a plan-once baseline, and DPO alignment on silver preferences — every number traced to a frozen artifact.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;500;600&family=Spectral:wght@400;500&display=swap" rel="stylesheet">
@@ -17,9 +17,9 @@
       <h1>warehouse reviews, read by an llm pipeline — and scored by rules that refuse self-grading</h1>
       <p class="lede">glassdoor, reddit, and youtube reviews of warehouse work, merged into one corpus and turned into
         structured signals: a 1–5 sentiment score, themes from a fixed taxonomy, a retention-risk class. this page is the
-        project's dashboard: the corpus, the honest evaluation table, the plan-and-execute agent, and the dpo alignment
-        extension. every number is computed from a frozen artifact in the repository — this is a static showcase, and
-        nothing on it is a served model.</p>
+        project's dashboard: the corpus, the honest evaluation table, the tool-calling agent and its plan-once baseline,
+        and the dpo alignment extension. every number is computed from a frozen artifact in the repository — this is a
+        static showcase, and nothing on it is a served model.</p>
       <div class="honesty">every metric on this page is agreement with an llm labeler — not accuracy against human ground
         truth. the word accuracy is reserved in this codebase for a human-labeled sample that does not exist yet.</div>
       <div class="headlinks">
@@ -106,10 +106,12 @@
 
     <section id="agent">
       <p class="sec-kicker">chapter 04 · the agent</p>
-      <h2>one plan, sequential tools</h2>
-      <p class="sec-lede">the analysis half of the pipeline: one llm planning call produces a json plan, then tools run
-        sequentially and a synthesis step returns sentiment, themes, and risk. reAct-inspired, not reAct — there is no
-        re-planning from tool observations, and the docs say so plainly.</p>
+      <h2>two engines: the loop and the plan-once baseline</h2>
+      <p class="sec-lede">the analysis half of the pipeline, by design in two variants that share one tool registry and
+        one result schema. the primary is an iterative tool-calling loop (langchain 1.x): the model sees its
+        observations so far and picks the next call itself — in the live runs it composed its own retrieval query and
+        fed the sentiment output into the anomaly call's arguments. the baseline plans once — one llm call commits the
+        sequence — then tools run in order with no re-planning, which is exactly what the comparison isolates.</p>
       <div class="chips">
         <span class="chip"><b>01</b>retrieve_similar_reviews · tf-idf vector store</span>
         <span class="chip"><b>02</b>analyze_sentiment · with retrieved context</span>
@@ -121,9 +123,18 @@
         <span class="chip"><b>⚙</b>fastapi service · /analyze /memory/stats /tools /health</span>
         <span class="chip"><b>▦</b>streamlit dashboard · duckdb-backed</span>
       </div>
-      <p class="sec-lede" style="margin-bottom:0">a langchain variant that iterates with true reAct loops exists in the repo
-        and has never been fully exercised — a documented limitation, not a hidden one. the api works keyless except
-        /analyze; nothing here is deployed as a live service.</p>
+      <p class="sec-lede">both engines have run the full local corpus as batch jobs — 175 reviews each, real
+        gpt-4o-mini calls, retrieval over the real corpus (data/evaluation/agent_engine_comparison_summary.json;
+        row-level artifacts stay local). silver-label agreement is statistically indistinguishable: sentiment exact
+        75.7% (loop) vs 74.4% (baseline), risk 86.1% vs 88.1%, theme f1 67.7% vs 67.3%, both 100% within-one on
+        sentiment — while the loop costs 2.4× the baseline's median latency (10.7s vs 4.5s), and the engines agree with
+        each other (93.5% sentiment, 91.7% risk) more than either agrees with the labels. one structural difference:
+        the plan-once planner can decline — on six promotional, non-review reddit posts it returned an empty analysis —
+        where the loop always answers.</p>
+      <p class="sec-lede" style="margin-bottom:0">verification ladder: a scripted fake chat model offline, then a live
+        spot-check, then the two full-corpus batches. every number in this section is silver-vs-silver — the engines
+        and the labeler are the same model — agreement, never accuracy. the api works keyless except /analyze; nothing
+        here is deployed as a live service.</p>
     </section>
 
     <section id="dpo">

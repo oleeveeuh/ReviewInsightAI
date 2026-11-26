@@ -275,24 +275,55 @@ class AgentMemory:
 
 
 class MemoryAwareAgent:
-    """Agent with persistent memory that extends ReviewAgent"""
+    """Agent with persistent memory that wraps a selectable engine.
 
-    def __init__(self, vector_db=None, model="gpt-4o-mini"):
+    Engines:
+    - "langchain" (default): the primary iterative tool-calling engine
+      (src/agent/react_agent.py). Falls back to the baseline engine with a
+      warning when langchain is not installed, so consumers (API, dashboard,
+      pipeline) keep working on a core-only offline install.
+    - "baseline": the plan-once sequential engine (src/agent/controller.py).
+    """
+
+    def __init__(self, vector_db=None, model="gpt-4o-mini", engine="langchain"):
         """
         Initialize memory-aware agent
 
         Args:
             vector_db: Optional vector database
-            model: OpenAI model for planning
+            model: OpenAI model for the engine
+            engine: "langchain" (primary) or "baseline" (plan-once)
         """
-        # Import ReviewAgent to extend it
+        # Import agents via src package
         import sys
         from pathlib import Path
         sys.path.append(str(Path(__file__).parent.parent.parent))
-        from src.agent.controller import ReviewAgent
 
-        # Create ReviewAgent instance and wrap it
-        self._agent = ReviewAgent(vector_db=vector_db, model=model)
+        if engine not in ("langchain", "baseline"):
+            raise ValueError(
+                f"Unknown engine '{engine}'. Use 'langchain' or 'baseline'.")
+
+        use_langchain = engine == "langchain"
+        if use_langchain:
+            # Probe the dependency explicitly so a genuinely broken
+            # react_agent import raises instead of being mistaken for
+            # "langchain missing".
+            import importlib.util
+            if importlib.util.find_spec("langchain") is None:
+                print("⚠️  langchain not installed — falling back to the "
+                      "baseline plan-once engine. Install "
+                      "requirements-optional.txt for the primary engine.")
+                use_langchain = False
+
+        if use_langchain:
+            from src.agent.react_agent import LangChainReviewAgent
+            self._agent = LangChainReviewAgent(vector_db=vector_db, model=model)
+            self.engine = "langchain"
+        else:
+            from src.agent.controller import ReviewAgent
+            self._agent = ReviewAgent(vector_db=vector_db, model=model)
+            self.engine = "baseline"
+
         self.memory = AgentMemory()
 
     def analyze(self, review_text: str, review_id: Optional[str] = None) -> Dict[str, Any]:

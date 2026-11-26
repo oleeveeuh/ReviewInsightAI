@@ -3,7 +3,7 @@
 FastAPI service for ReviewInsight AI.
 
 Endpoints:
-- POST /analyze       - Analyze a review (plan-and-execute agent; requires
+- POST /analyze       - Analyze a review (agent engine; requires
                         an OpenAI API key at request time)
 - GET  /memory/stats  - Aggregates from the agent's local analysis log
 - GET  /tools         - List registered agent tools
@@ -115,11 +115,13 @@ agent: Optional[MemoryAwareAgent] = None
 
 @app.post("/analyze", response_model=AnalysisResponse,
           summary="Analyze Employee Review",
-          description=("Analyze a review with the plan-and-execute agent. "
+          description=("Analyze a review with the primary agent engine "
+                       "(LangChain tool-calling loop; falls back to the "
+                       "plan-once baseline when langchain is not installed). "
                        "Requires OPENAI_API_KEY (and the openai package) at "
                        "request time; other endpoints work without it."))
 async def analyze_review(review: ReviewInput):
-    """Analyze a review using the plan-and-execute agent."""
+    """Analyze a review using the primary agent engine."""
     if agent is None:
         raise HTTPException(status_code=503, detail="Agent not initialized")
 

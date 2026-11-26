@@ -6,7 +6,16 @@
 #   pip install -r requirements-optional.txt
 
 # --- LLM features (agent, labeling, live evaluation) ----------------------
-openai==1.54.0
+# openai SDK: used directly by src/labeling/auto_label.py, src/agent/tools.py,
+# src/evaluation/evaluate_prompts.py, and the baseline agent's planner.
+openai==3.59.0
+
+# --- Primary agent engine (src/agent/react_agent.py, LangChain 1.x) -------
+# Iterative tool-calling loop via langchain.agents.create_agent.
+# requirements-dev.txt pins the same versions so the offline fake-model
+# tests (tests/test_react_agent.py) run in dev environments.
+langchain==1.5.2
+langchain-openai==1.8.5
 
 # --- Dashboard ------------------------------------------------------------
 streamlit==1.40.0
@@ -16,11 +25,6 @@ plotly==5.24.0
 # The default TF-IDF backend needs only scikit-learn (core). This backend
 # loads/builds all-MiniLM-L6-v2 embeddings via src/agent/build_embeddings.py.
 sentence-transformers==3.0.1
-
-# --- LangChain ReAct agent variant (src/agent/langchain_agent.py) ---------
-langchain==0.3.0
-langchain-openai==0.2.0
-langchain-community==0.3.0
 
 # --- Data collection (scraping) -------------------------------------------
 # youtube-transcript-api: fetches YouTube captions (scripts/get_transcripts.py)

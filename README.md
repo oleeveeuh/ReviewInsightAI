@@ -25,12 +25,15 @@ into structured, queryable signals.
   chain-of-thought) score each review 1–5, tag up to 3 themes from a fixed
   taxonomy, and assign a low/medium/high review-risk class
   ([`src/prompts/templates.py`](src/prompts/templates.py)).
-- **Plan-and-execute agent**: one LLM planning call, then sequential tool
-  execution (retrieval → sentiment → anomaly detection) — ReAct-*inspired*,
-  not an iterative ReAct loop ([`src/agent/controller.py`](src/agent/controller.py)).
-  A true iterative ReAct variant lives in
-  [`src/agent/langchain_agent.py`](src/agent/langchain_agent.py) (optional
-  LangChain dependencies; never fully exercised due to dependency conflicts).
+- **Agentic analyzer (primary: LangChain)**: an iterative tool-calling loop —
+  the LLM picks and chains tools (retrieval → sentiment → anomaly detection)
+  from prior observations, via LangChain's `create_agent`
+  ([`src/agent/react_agent.py`](src/agent/react_agent.py), optional
+  `langchain`/`langchain-openai`). A plan-once sequential baseline
+  (one planning call, then fixed tool order — no re-planning) is kept for
+  comparison ([`src/agent/controller.py`](src/agent/controller.py));
+  `compare_agents.py` benchmarks both. Both engines share one
+  `ToolRegistry` and one result schema.
 - **Context retrieval**: lightweight TF-IDF vector store (keyword-overlap
   search — no embeddings, no serialization), works offline on a fresh clone
   ([`src/agent/embeddings.py`](src/agent/embeddings.py));
@@ -51,8 +54,9 @@ flowchart TD
         Y["YouTube transcripts"] --> M
         M --> RF["reviews_final.jsonl"]
     end
-    subgraph AGENT["Plan-and-execute agent"]
-        P["LLM planner<br/>1 JSON plan"] --> EX["Sequential tool execution"]
+    subgraph AGENT["Agent (LangChain tool-calling loop)"]
+        P["LLM decides next tool<br/>from observations so far"] --> EX["Tool execution<br/>(shared ToolRegistry)"]
+        EX -->|"observation"| P
         EX --> T1["retrieve_similar_reviews<br/>(TF-IDF store)"]
         EX --> T2["analyze_sentiment"]
         EX --> T3["detect_anomaly"]
@@ -172,8 +176,10 @@ cp .env.example .env                       # optional; only LLM features need a 
 ```
 
 Dependencies are split: `requirements.txt` (core, offline),
-`requirements-optional.txt` (OpenAI, Streamlit/Plotly, sentence-transformers,
-LangChain, scraping, notebooks), `requirements-dev.txt` (test/lint tooling).
+`requirements-optional.txt` (OpenAI + LangChain for the primary agent,
+Streamlit/Plotly, sentence-transformers, scraping, notebooks),
+`requirements-dev.txt` (test/lint tooling plus the same LangChain pins, so
+the offline fake-model agent tests run in dev environments).
 
 ## Offline quick start (no API key)
 
@@ -205,7 +211,10 @@ python run_experiments.py --generate-silver --prompt v5 --samples 20
 # Leave-one-prompt-out cross-prompt evaluation
 python evaluate_crossval.py
 
-# Plan-and-execute agent on one review
+# Primary agent (LangChain loop) on one review
+python -m src.agent.react_agent
+
+# Same review through the plan-once baseline engine
 python -m src.agent.controller
 ```
 
@@ -311,13 +320,28 @@ ReviewInsightAI/
   step is a human-labeled sample and confidence intervals per metric.
 - The Pushshift Reddit scraper is defunct; Reddit collection would need a
   redesign against the official API.
-- The custom agent plans once and executes sequentially; no re-planning from
-  tool observations (the LangChain variant does iterate but was never fully
-  exercised).
+- The primary agent's loop is verified offline with a scripted fake chat
+  model (tests/test_react_agent.py), by a live spot-check (the model chains
+  retrieval → sentiment → anomaly detection, feeding observations forward),
+  and by a full end-to-end run over the local 175-review corpus with real
+  API calls and retrieval over that corpus (175/175 succeeded; agreement
+  with the silver labels is silver-vs-silver — both sides are
+  LLM-generated — not accuracy). The baseline plan-once engine
+  does not re-plan from tool observations by design (that is what the
+  comparison isolates).
 - Retrieval is TF-IDF lexical similarity by default; semantic retrieval needs
   the optional sentence-transformers backend and locally-built artifacts.
-- Two agent implementations and one dashboard accumulated some duplication;
-  consolidating them is straightforward but left as-is to keep the diff honest.
+- Two agent engines remain in the tree on purpose: the primary LangChain
+  loop and the plan-once baseline it is benchmarked against (compare_agents.py);
+  they share one ToolRegistry and one result schema. Both engines have run
+  the full local corpus as batch jobs (175 reviews each, real API calls,
+  retrieval over the real corpus; scripts/run_agent_batch.py,
+  scripts/run_baseline_batch.py): silver-label agreement differs by ~2 pp
+  across every metric while the loop costs 2.4× the baseline's median
+  latency, and the two engines agree with each other (93.5% sentiment,
+  91.7% risk) more than either agrees with the labels — the comparison
+  isolates orchestration behavior, not label quality. All of it is
+  silver-vs-silver: same model on both sides.
 
 ## Alignment extension: DPO on silver preferences
 

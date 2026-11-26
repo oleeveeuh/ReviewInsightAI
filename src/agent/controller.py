@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """
-Agent controller for ReviewInsight AI - plan-and-execute orchestration.
+Baseline agent engine for ReviewInsight AI - plan-once, execute sequentially.
 
 ReAct-inspired pipeline (a single LLM planning call, then sequential tool
-execution, then synthesis). This is NOT an iterative ReAct loop: the agent
-does not re-plan based on intermediate tool outputs. For a true iterative
-ReAct implementation, see src/agent/langchain_agent.py (requires the optional
-LangChain dependencies).
+execution, then synthesis). This is NOT an iterative loop: the agent does
+not re-plan based on intermediate tool outputs. It is kept as the
+comparison baseline for the PRIMARY engine, src/agent/react_agent.py
+(LangChain tool-calling loop, same output schema); see compare_agents.py.
 
 The LLM is called lazily: importing this module and initializing the agent
 require no API key; only plan() does.
 
 Usage:
-    from src.agent.controller import ReviewAgent, analyze_review_agentic
+    from src.agent.controller import ReviewAgent
 
     agent = ReviewAgent()
     result = agent.analyze("Employee complains about mandatory overtime...")
@@ -80,6 +80,44 @@ Respond with a JSON plan:
 }}
 
 Be strategic and efficient."""
+
+
+def synthesize_final_analysis(step_outputs: Dict[str, Dict[str, Any]],
+                              reasoning: Any = None) -> Dict[str, Any]:
+    """
+    Build final_analysis from per-tool outputs.
+
+    Shared by both engines (baseline and LangChain) so the result schema
+    stays identical regardless of which engine produced the tool outputs.
+
+    Args:
+        step_outputs: Mapping of tool name -> last output dict
+        reasoning: LLM reasoning/summary text to attach (may be None)
+
+    Returns:
+        final_analysis dict with sentiment, themes, risk, and anomaly fields
+    """
+    sentiment_output = step_outputs.get('analyze_sentiment', {})
+    anomaly_output = step_outputs.get('detect_anomaly', {})
+
+    final_analysis = {
+        "sentiment": sentiment_output.get('sentiment'),
+        "themes": sentiment_output.get('themes', []),
+        "retention_risk": sentiment_output.get('retention_risk'),
+        "is_anomalous": anomaly_output.get('is_anomalous', False),
+        "anomaly_reason": (anomaly_output.get('reason')
+                           or anomaly_output.get('anomaly_reason')),
+        "reasoning": reasoning
+    }
+
+    # Handle anomalous data in detect_anomaly output
+    if anomaly_output.get('critical_combinations'):
+        final_analysis['anomaly_details'] = {
+            'critical_combinations': anomaly_output['critical_combinations'],
+            'rare_themes': anomaly_output.get('rare_themes')
+        }
+
+    return final_analysis
 
 
 class ReviewAgent:
@@ -223,26 +261,10 @@ Create a plan for which tools to use."""
                     "error": str(e)
                 })
 
-        # Synthesize final analysis from tool outputs
-        sentiment_output = step_outputs.get('analyze_sentiment', {})
-        anomaly_output = step_outputs.get('detect_anomaly', {})
-
-        results['final_analysis'] = {
-            "sentiment": sentiment_output.get('sentiment'),
-            "themes": sentiment_output.get('themes', []),
-            "retention_risk": sentiment_output.get('retention_risk'),
-            "is_anomalous": anomaly_output.get('is_anomalous', False),
-            "anomaly_reason": (anomaly_output.get('reason')
-                               or anomaly_output.get('anomaly_reason')),
-            "reasoning": plan.get('reasoning')
-        }
-
-        # Handle anomalous data in detect_anomaly output
-        if anomaly_output.get('critical_combinations'):
-            results['final_analysis']['anomaly_details'] = {
-                'critical_combinations': anomaly_output['critical_combinations'],
-                'rare_themes': anomaly_output.get('rare_themes')
-            }
+        # Synthesize final analysis from tool outputs (shared helper, also
+        # used by the LangChain engine)
+        results['final_analysis'] = synthesize_final_analysis(
+            step_outputs, reasoning=plan.get('reasoning'))
 
         return results
 

@@ -1,6 +1,7 @@
 # ReviewInsight Agent API
 
-Prototype FastAPI service exposing the plan-and-execute review analyzer.
+Prototype FastAPI service exposing the agentic review analyzer
+(primary LangChain tool-calling engine; plan-once baseline fallback).
 
 ## Starting the server
 
@@ -22,7 +23,7 @@ at request time.
 
 | Endpoint | Method | Needs API key | Purpose |
 |---|---|---|---|
-| `/analyze` | POST | at request time | Plan-and-execute analysis of one review |
+| `/analyze` | POST | at request time | Agentic analysis of one review (primary loop; plan-once fallback) |
 | `/memory/stats` | GET | no | Aggregates from the local analysis log |
 | `/tools` | GET | no | Registered agent tools |
 | `/health` | GET | no | Service health + whether an LLM key is configured |

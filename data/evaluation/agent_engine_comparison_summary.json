@@ -1,0 +1,59 @@
+{
+  "description": "Engine-level aggregates only (no rows, no review text) from full-corpus batch runs of both agent engines over the local 175-review corpus. Row-level artifacts stay in gitignored data_local/analysis/.",
+  "generated_at": "2026-11-26T00:40:29.212332+00:00",
+  "model": "gpt-4o-mini",
+  "corpus_reviews": 175,
+  "retrieval_corpus": "data_local/processed/reviews_final.jsonl (local mirror, untracked)",
+  "runners": [
+    "scripts/run_agent_batch.py",
+    "scripts/run_baseline_batch.py"
+  ],
+  "row_artifacts": [
+    "data_local/analysis/agent_batch_results.jsonl",
+    "data_local/analysis/baseline_batch_results.jsonl"
+  ],
+  "honesty": "Agreement with LLM-generated silver labels (silver-vs-silver), not accuracy. Both engines and the labeler are the same model.",
+  "engines": {
+    "langchain_loop_primary": {
+      "reviews": 175,
+      "crashes": 0,
+      "complete_outputs": 173,
+      "median_latency_s": 10.7,
+      "p90_latency_s": 25.3,
+      "tool_call_distribution": {
+        "3": 169,
+        "4": 6
+      },
+      "sentiment_exact_agreement_pct": 75.7,
+      "sentiment_within_one_pct": 100.0,
+      "risk_agreement_pct": 86.1,
+      "theme_f1_pct": 67.7
+    },
+    "plan_once_baseline": {
+      "reviews": 175,
+      "crashes": 0,
+      "complete_outputs": 168,
+      "median_latency_s": 4.5,
+      "p90_latency_s": 7.1,
+      "tool_call_distribution": {
+        "0": 1,
+        "1": 5,
+        "2": 151,
+        "3": 18
+      },
+      "sentiment_exact_agreement_pct": 74.4,
+      "sentiment_within_one_pct": 100.0,
+      "risk_agreement_pct": 88.1,
+      "theme_f1_pct": 67.3
+    }
+  },
+  "engine_vs_engine_agreement_pct": {
+    "paired_complete_reviews": 168,
+    "sentiment": 93.5,
+    "risk": 91.7
+  },
+  "notable_behavior": {
+    "plan_once_planner_declines": "On 6 promotional/non-review reddit posts the baseline planner committed 0-1 tools and returned an empty analysis.",
+    "loop_always_answers": "The loop produced an output for all 175 reviews; 2 came back with empty theme lists."
+  }
+}
