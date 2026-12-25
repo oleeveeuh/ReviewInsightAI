@@ -7,19 +7,19 @@ theme F1 and 88% sentiment agreement; LoRA-DPO distillation into Qwen2.5-0.5B
 silver labels, not human gold labels; agreement figures measure consistency with the labeling process. They do not measure ground-truth accuracy.
 
 
-An end-to-end LLM pipeline that analyzes warehouse employee reviews — sentiment, themes, and retention-risk classification — with a tool-using agent, a prompt A/B-testing harness, and an honest evaluation framework.
+An end-to-end LLM pipeline that analyzes warehouse employee reviews -- sentiment, themes, and retention-risk classification -- with a tool-using agent, a prompt A/B-testing harness, and an honest evaluation framework.
 
 > **This is a portfolio/research prototype.** It is not production software,
-> and nothing in it serves real traffic — the public streamlit demos are read-only
+> and nothing in it serves real traffic -- the public streamlit demos are read-only
 > (a fixture-data dashboard, an offline dpo demo). all evaluation numbers are
-> agreement with LLM-generated labels — not accuracy against human ground truth.
+> agreement with LLM-generated labels -- not accuracy against human ground truth.
 
 ---
 
 ## The problem
 
 Employee reviews on Glassdoor, Reddit, and YouTube hold early warnings about
-workplace problems — safety issues, burnout, management failures — but they
+workplace problems -- safety issues, burnout, management failures -- but they
 are unstructured, spread across platforms, and impossible to aggregate
 manually. This project explores whether an LLM pipeline can turn that text
 into structured, queryable signals.
@@ -32,17 +32,17 @@ into structured, queryable signals.
   chain-of-thought) score each review 1–5, tag up to 3 themes from a fixed
   taxonomy, and assign a low/medium/high review-risk class
   ([`src/prompts/templates.py`](src/prompts/templates.py)).
-- **Agentic analyzer (primary: LangChain)**: an iterative tool-calling loop —
+- **Agentic analyzer (primary: LangChain)**: an iterative tool-calling loop --
   the LLM picks and chains tools (retrieval → sentiment → anomaly detection)
   from prior observations, via LangChain's `create_agent`
   ([`src/agent/react_agent.py`](src/agent/react_agent.py), optional
   `langchain`/`langchain-openai`). A plan-once sequential baseline
-  (one planning call, then fixed tool order — no re-planning) is kept for
+  (one planning call, then fixed tool order -- no re-planning) is kept for
   comparison ([`src/agent/controller.py`](src/agent/controller.py));
   `compare_agents.py` benchmarks both. Both engines share one
   `ToolRegistry` and one result schema.
 - **Context retrieval**: lightweight TF-IDF vector store (keyword-overlap
-  search — no embeddings, no serialization), works offline on a fresh clone
+  search -- no embeddings, no serialization), works offline on a fresh clone
   ([`src/agent/embeddings.py`](src/agent/embeddings.py));
   an optional sentence-transformers backend is supported.
 - **Memory + drift detection**: analyses append to a JSONL log; theme
@@ -103,13 +103,13 @@ collection dates, licensing uncertainty, and known provenance gaps:
 
 ## Methodology
 
-1. **Silver labeling** — LLM-generated reference labels (no human labels;
+1. **Silver labeling** -- LLM-generated reference labels (no human labels;
    that is why every metric below says *agreement*). See
    [docs/SILVER_LABELS_GUIDE.md](docs/SILVER_LABELS_GUIDE.md).
-2. **Prompt A/B testing** — 6 prompt versions; `k_shot` is a runtime setting
+2. **Prompt A/B testing** -- 6 prompt versions; `k_shot` is a runtime setting
    that prepends few-shot examples (every template ships the same examples,
    so a prompt named "Zero-shot" is only zero-shot at `k_shot=0`).
-3. **Leakage-controlled evaluation** — splits by unique review ID;
+3. **Leakage-controlled evaluation** -- splits by unique review ID;
    leave-one-prompt-out excludes the evaluated prompt's own labels; results
    report label-row *and* unique-review counts. Details and caveats:
    [docs/EVALUATION.md](docs/EVALUATION.md).
@@ -119,7 +119,7 @@ collection dates, licensing uncertainty, and known provenance gaps:
 The only results file in the repo is
 [`data/evaluation/rescored_crossval_summary.json`](data/evaluation/rescored_crossval_summary.json):
 **all 175 reviews × 6 prompts** (`gpt-4o-mini`, zero-shot, 1,050 calls
-generated 2026-10-16), scored leave-one-prompt-out — the tested prompt is
+generated 2026-10-16), scored leave-one-prompt-out -- the tested prompt is
 never scored against labels it generated. **Label type: LLM-generated silver
 labels.** This supersedes an earlier 17-review re-scoring whose slice turned
 out to be single-source (all Reddit).
@@ -137,8 +137,8 @@ v2.0 and v3.0 are the same prompt at k_shot=0 (v3's few-shot examples are
 unused there); their 0.5 pp gap is sampling noise.
 
 Theme F1 is micro-averaged over the fixed ten-label taxonomy. Majority-label
-baselines on the same 525-row reference set — always predicting the single
-most common reference label — match 34.9% of sentiment labels exactly, 56.0%
+baselines on the same 525-row reference set -- always predicting the single
+most common reference label -- match 34.9% of sentiment labels exactly, 56.0%
 of risk labels, and score 46.4% theme F1 (predicting the modal theme set).
 v2/v3 clear the risk baseline by ~33 pp; v1/v4 sit far below even the
 constant theme baseline, which is the vocabulary mismatch made measurable.
@@ -148,14 +148,14 @@ constant theme baseline, which is the vocabulary mismatch made measurable.
 - **These are not accuracy numbers.** Reference labels came from the same
   LLM family as the tested prompts. Agreement between similar LLM prompts is
   structurally optimistic.
-- **n=175 reviews, three sources** — but percentages still carry roughly
+- **n=175 reviews, three sources** -- but percentages still carry roughly
   ±7 pp confidence intervals, and agreement with an LLM labeler is not
   human ground truth.
 - **The original "94.3% F1 / 98% / 100%" headline result was self-testing
   contamination** (v5 scored against v5's own labels) and is retained only as
   a measurement-error case study.
 - **v1/v4's near-zero theme F1 is mostly vocabulary mismatch** (their prompts
-  don't constrain themes to the fixed taxonomy), not sentiment failure — the
+  don't constrain themes to the fixed taxonomy), not sentiment failure -- the
   collapse held on the full corpus.
 - "Retention risk" is an **LLM-generated classification of review text**, not
   observed attrition and not a validated prediction.
@@ -252,8 +252,8 @@ streamlit run dashboard/app.py
 
 The dashboard has two data layers: headline KPIs, the source trend, and the
 theme chart render from
-[`dashboard/real_aggregates.json`](dashboard/real_aggregates.json) — frozen
-aggregates of the real 175-review corpus (counts only, no review text) —
+[`dashboard/real_aggregates.json`](dashboard/real_aggregates.json) -- frozen
+aggregates of the real 175-review corpus (counts only, no review text) --
 while the remaining tabs bootstrap a fixtures-built DuckDB on first run
 (`python src/pipelines/build_database.py`; `dashboard/prepare_database.py`
 never touches a real-corpus database). Everything works without an API key
@@ -307,8 +307,8 @@ ReviewInsightAI/
   variables. No secrets have ever been committed.
 - API: configurable CORS, bounded request size, sanitized error responses
   (details logged server-side only), parameterized SQL throughout.
-- **Prompt-injection surface, stated plainly:** review text — and the
-  retrieved reviews used as model context — is third-party content
+- **Prompt-injection surface, stated plainly:** review text -- and the
+  retrieved reviews used as model context -- is third-party content
   interpolated directly into prompts, so an instruction embedded in a review
   can steer the model's structured output. The blast radius is bounded by
   design: the deployed apps are read-only, the agent's tools have no side
@@ -322,7 +322,7 @@ ReviewInsightAI/
 ## Known limitations and future work
 
 - No human-labeled ground truth (the human-labeling CLI exists but was never
-  run) — until then, "accuracy" claims are impossible by construction.
+  run) -- until then, "accuracy" claims are impossible by construction.
 - Silver-label evaluation now spans the full 175-review corpus; the next
   step is a human-labeled sample and confidence intervals per metric.
 - The Pushshift Reddit scraper is defunct; Reddit collection would need a
@@ -332,8 +332,8 @@ ReviewInsightAI/
   retrieval → sentiment → anomaly detection, feeding observations forward),
   and by a full end-to-end run over the local 175-review corpus with real
   API calls and retrieval over that corpus (175/175 succeeded; agreement
-  with the silver labels is silver-vs-silver — both sides are
-  LLM-generated — not accuracy). The baseline plan-once engine
+  with the silver labels is silver-vs-silver -- both sides are
+  LLM-generated -- not accuracy). The baseline plan-once engine
   does not re-plan from tool observations by design (that is what the
   comparison isolates).
 - Retrieval is TF-IDF lexical similarity by default; semantic retrieval needs
@@ -346,7 +346,7 @@ ReviewInsightAI/
   scripts/run_baseline_batch.py): silver-label agreement differs by ~2 pp
   across every metric while the loop costs 2.4× the baseline's median
   latency, and the two engines agree with each other (93.5% sentiment,
-  91.7% risk) more than either agrees with the labels — the comparison
+  91.7% risk) more than either agrees with the labels -- the comparison
   isolates orchestration behavior, not label quality. All of it is
   silver-vs-silver: same model on both sides.
 
@@ -357,16 +357,16 @@ the 525 cross-prompt silver labels are converted into 137 constructed
 preference pairs (consensus label set = *chosen*, outlier = *rejected*;
 38 unanimous reviews skipped), split 110/27 **by review ID**, and used to
 fine-tune **Qwen2.5-0.5B-Instruct** locally on Apple Silicon with LoRA-DPO
-(direct preference optimization — the model learns from chosen/rejected
+(direct preference optimization -- the model learns from chosen/rejected
 pairs instead of a reward model; LoRA trains a small adapter, not the base
 weights). Evaluation
 measures agreement shift (base vs. tuned) on the held-out 27 pairs with the
 same metrics as the prompt harness.
 
-It is **DPO on silver preferences — not RLHF and not human-preference
+It is **DPO on silver preferences -- not RLHF and not human-preference
 alignment** (no reward model, no human preference data). Measured on the
 held-out split (27 pairs): risk-class agreement 40.7% → 74.1%, sentiment
-agreement unchanged, theme F1 within noise — agreement with an LLM consensus
+agreement unchanged, theme F1 within noise -- agreement with an LLM consensus
 labeler, not accuracy. Method, results, commands, and limitations:
 [docs/ALIGNMENT.md](docs/ALIGNMENT.md). Training
 dependencies are isolated in `requirements-training.txt` (separate venv,
