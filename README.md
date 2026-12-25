@@ -6,6 +6,25 @@ theme F1 and 88% sentiment agreement; LoRA-DPO distillation into Qwen2.5-0.5B
 (30x smaller) improves risk-label agreement 33 points to 74%. Evaluation uses
 silver labels, not human gold labels; agreement figures measure consistency with the labeling process. They do not measure ground-truth accuracy.
 
+## Contents
+
+- [The problem](#the-problem)
+- [What the system actually does](#what-the-system-actually-does)
+- [Architecture](#architecture)
+- [Dataset summary and provenance](#dataset-summary-and-provenance)
+- [Methodology](#methodology)
+- [Results (validated)](#results-validated)
+- [Evaluation limitations (read before citing anything)](#evaluation-limitations-read-before-citing-anything)
+- [Installation](#installation)
+- [Offline quick start (no API key)](#offline-quick-start-no-api-key)
+- [Optional: OpenAI-enabled usage](#optional-openai-enabled-usage)
+- [API and dashboard](#api-and-dashboard)
+- [Tests and verification](#tests-and-verification)
+- [Repository structure](#repository-structure)
+- [Security, privacy, ethics, licensing](#security-privacy-ethics-licensing)
+- [Known limitations and future work](#known-limitations-and-future-work)
+- [Alignment extension: DPO on silver preferences](#alignment-extension-dpo-on-silver-preferences)
+
 
 An end-to-end LLM pipeline that analyzes warehouse employee reviews -- sentiment, themes, and retention-risk classification -- with a tool-using agent, a prompt A/B-testing harness, and an honest evaluation framework.
 
