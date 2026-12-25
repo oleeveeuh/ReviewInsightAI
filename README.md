@@ -4,8 +4,7 @@
 a LangChain ReAct/RAG agent. Thirty prompt-engineering experiments reach 91%
 theme F1 and 88% sentiment agreement; LoRA-DPO distillation into Qwen2.5-0.5B
 (30x smaller) improves risk-label agreement 33 points to 74%. Evaluation uses
-silver labels, not human gold labels; agreement figures measure consistency
-with the labeling process, not ground-truth accuracy.
+silver labels, not human gold labels; agreement figures measure consistency with the labeling process. They do not measure ground-truth accuracy.
 
 
 An end-to-end LLM pipeline that analyzes warehouse employee reviews — sentiment, themes, and retention-risk classification — with a tool-using agent, a prompt A/B-testing harness, and an honest evaluation framework.
