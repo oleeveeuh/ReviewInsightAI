@@ -3,8 +3,7 @@
 **Abstract.** I evaluate LLM analysis of 175 warehouse employee reviews with
 a LangChain ReAct/RAG agent. Thirty prompt-engineering experiments reach 91%
 theme F1 and 88% sentiment agreement; LoRA-DPO distillation into Qwen2.5-0.5B
-(30x smaller) improves risk-label agreement 33 points to 74%. Evaluation uses
-silver labels, not human gold labels; agreement figures measure consistency with the labeling process. They do not measure ground-truth accuracy.
+(30x smaller) improves risk-label agreement 33 points to 74%. Evaluation uses silver labels. There are no human gold labels; agreement figures measure consistency with the labeling process. They do not measure ground-truth accuracy.
 
 ## Contents
 
@@ -43,7 +42,7 @@ are unstructured, spread across platforms, and impossible to aggregate
 manually. This project explores whether an LLM pipeline can turn that text
 into structured, queryable signals.
 
-## What the system actually does
+## What the system does
 
 - **Data pipeline**: merges Glassdoor reviews, Reddit posts, and YouTube
   transcript chunks into one schema ([`src/processing/merge_sources.py`](src/processing/merge_sources.py)).
@@ -174,14 +173,12 @@ constant theme baseline, which is the vocabulary mismatch made measurable.
   contamination** (v5 scored against v5's own labels) and is retained only as
   a measurement-error case study.
 - **v1/v4's near-zero theme F1 is mostly vocabulary mismatch** (their prompts
-  don't constrain themes to the fixed taxonomy), not sentiment failure -- the
+  don't constrain themes to the fixed taxonomy),  -- the
   collapse held on the full corpus.
-- "Retention risk" is an **LLM-generated classification of review text**, not
-  observed attrition and not a validated prediction.
-- `confidence` fields in label files are hard-coded constants, not
-  calibrated scores.
+- "Retention risk" is an **LLM-generated classification of review text**. It does not measure observed attrition.
+- `confidence` fields in label files are hard-coded constants.
 - Different runs sample differently (temperature 0.3); re-running would
-  move numbers by points, not reorder the table.
+  move numbers by points.
 
 ## Installation
 
@@ -335,8 +332,7 @@ ReviewInsightAI/
   is ever executed. Treat all outputs as untrusted text.
 - Glassdoor/Reddit/YouTube content carries platform-specific terms and
   creator rights; this repo therefore ships synthetic fixtures only.
-- **Retention-risk output is an LLM classification of text**, not a
-  measurement of any real person. Don't use it for decisions about people.
+- **Retention-risk output is an LLM classification of text**. It does not measure any real person. Don't use it for decisions about people.
 
 ## Known limitations and future work
 
@@ -366,7 +362,7 @@ ReviewInsightAI/
   across every metric while the loop costs 2.4× the baseline's median
   latency, and the two engines agree with each other (93.5% sentiment,
   91.7% risk) more than either agrees with the labels -- the comparison
-  isolates orchestration behavior, not label quality. All of it is
+  isolates orchestration behavior. All of it is
   silver-vs-silver: same model on both sides.
 
 ## Alignment extension: DPO on silver preferences
@@ -377,8 +373,7 @@ preference pairs (consensus label set = *chosen*, outlier = *rejected*;
 38 unanimous reviews skipped), split 110/27 **by review ID**, and used to
 fine-tune **Qwen2.5-0.5B-Instruct** locally on Apple Silicon with LoRA-DPO
 (direct preference optimization -- the model learns from chosen/rejected
-pairs instead of a reward model; LoRA trains a small adapter, not the base
-weights). Evaluation
+pairs instead of a reward model; LoRA trains a small adapter). Evaluation
 measures agreement shift (base vs. tuned) on the held-out 27 pairs with the
 same metrics as the prompt harness.
 
